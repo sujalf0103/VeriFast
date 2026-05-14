@@ -14,7 +14,7 @@ const ExternalLink = ({ size = 12 }) => (<svg width={size} height={size} viewBox
 
 export default function Share() {
   const navigate = useNavigate();
-  const { isLoggedIn, candidateName, credentials, disclosures } = useWalletStore();
+  const { isLoggedIn, candidateName, candidateId, credentials, failedClaims, disclosures } = useWalletStore();
   const [expiry, setExpiry] = useState('30');
   const [generated, setGenerated] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -24,7 +24,17 @@ export default function Share() {
   useEffect(() => { if (!isLoggedIn) navigate('/candidate/login'); }, [isLoggedIn, navigate]);
   if (!isLoggedIn) return null;
 
-  const verifyUrl = `${window.location.origin}/v/${slug}`;
+  // Encode wallet snapshot into URL so HR can verify cross-device
+  const walletSnapshot = {
+    credentials,
+    failedClaims: failedClaims || [],
+    disclosures,
+    candidateName,
+    candidateId,
+  };
+  const encodedData = btoa(encodeURIComponent(JSON.stringify(walletSnapshot)));
+  const verifyUrl = `${window.location.origin}/v/${slug}?d=${encodedData}`;
+
   const isFieldDisclosed = (credId, fieldKey) => {
     const key = `${credId}.${fieldKey}`;
     if (disclosures[key] === undefined) return true;
@@ -115,7 +125,7 @@ export default function Share() {
                     expires in {expiry === 'never' ? 'never' : `${expiry} days`} · revocable anytime
                   </div>
                 </div>
-                <a href={`/v/${slug}`} target="_blank" rel="noreferrer" className="flex items-center justify-between rounded-2xl border bg-white p-5" style={{ borderColor: tokens.line }}>
+                <a href={verifyUrl} target="_blank" rel="noreferrer" className="flex items-center justify-between rounded-2xl border bg-white p-5" style={{ borderColor: tokens.line }}>
                   <div>
                     <div className="text-[13px] font-semibold" style={{ fontFamily: tokens.fontBody, color: tokens.ink }}>Preview the HR view</div>
                     <div className="mt-0.5 text-[11.5px]" style={{ color: tokens.inkSoft, opacity: 0.7 }}>Opens in a new tab — exactly what your recruiter sees</div>

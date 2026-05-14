@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useState, useMemo } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { tokens } from '../../styles/tokens';
 import { useWalletStore } from '../../stores/walletStore';
 import PDFViewer from '../../components/PDFViewer';
@@ -19,8 +19,28 @@ const XIcon = ({ size = 13 }) => (<svg width={size} height={size} viewBox="0 0 2
 export default function VerifyPublic() {
   const navigate = useNavigate();
   const { slug } = useParams();
-  const { credentials, failedClaims, disclosures, candidateName, candidateId } = useWalletStore();
+  const [searchParams] = useSearchParams();
   const [replayKey, setReplayKey] = useState(0);
+
+  // Decode wallet snapshot from URL (for cross-device sharing)
+  const urlData = useMemo(() => {
+    const encoded = searchParams.get('d');
+    if (!encoded) return null;
+    try {
+      return JSON.parse(decodeURIComponent(atob(encoded)));
+    } catch (e) {
+      console.error('Failed to decode URL data', e);
+      return null;
+    }
+  }, [searchParams]);
+
+  // Fall back to local wallet store if no URL data (same-device demo)
+  const localStore = useWalletStore();
+  const credentials = urlData?.credentials || localStore.credentials;
+  const failedClaims = urlData?.failedClaims || localStore.failedClaims;
+  const disclosures = urlData?.disclosures || localStore.disclosures;
+  const candidateName = urlData?.candidateName || localStore.candidateName;
+  const candidateId = urlData?.candidateId || localStore.candidateId;
 
   const isFieldDisclosed = (credId, fieldKey) => {
     const key = `${credId}.${fieldKey}`;
